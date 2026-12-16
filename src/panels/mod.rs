@@ -18,6 +18,7 @@ pub enum PanelId {
     Todo,
     Notes,
     Widgets,
+    Pulse,
     Wallpapers,
     Search,
     Tools,
@@ -38,6 +39,7 @@ impl PanelId {
             PanelId::Todo => "todo",
             PanelId::Notes => "notes",
             PanelId::Widgets => "widgets",
+            PanelId::Pulse => "pulse",
             PanelId::Wallpapers => "wallpapers",
             PanelId::Search => "search",
             PanelId::Tools => "tools",
@@ -58,6 +60,7 @@ impl PanelId {
             "todo" => Some(PanelId::Todo),
             "notes" => Some(PanelId::Notes),
             "widgets" => Some(PanelId::Widgets),
+            "pulse" => Some(PanelId::Pulse),
             "wallpapers" => Some(PanelId::Wallpapers),
             "search" => Some(PanelId::Search),
             "tools" => Some(PanelId::Tools),
@@ -80,6 +83,7 @@ impl PanelId {
             PanelId::Todo => k!("Todo"),
             PanelId::Notes => k!("Notes"),
             PanelId::Widgets => k!("Widgets"),
+            PanelId::Pulse => "Pulse",
             PanelId::Wallpapers => k!("Wallpapers"),
             PanelId::Search => k!("Search"),
             PanelId::Tools => k!("Tools"),
@@ -101,6 +105,7 @@ impl PanelId {
             PanelId::Todo => '\u{E73A}',
             PanelId::Notes => '\u{E70B}',
             PanelId::Widgets => '\u{ECA5}',
+            PanelId::Pulse => '\u{E9D2}',
             PanelId::Wallpapers => '\u{E91B}',
             PanelId::Search => '\u{E721}',
             PanelId::Tools => '\u{E90F}',
@@ -166,6 +171,14 @@ pub trait Panel {
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool;
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool;
     fn strip_indicator(&self) -> Option<StripIndicator> {
+        None
+    }
+    /// Optional compact status text shown in the closed pill when no timer is running.
+    fn strip_summary(&self) -> Option<(String, Rgba)> {
+        None
+    }
+    /// Optional mini graphical pills for the closed island; bool = hide clock.
+    fn strip_pills(&self) -> Option<(Vec<crate::pulse::PulsePill>, bool)> {
         None
     }
     /// How often the open panel needs redrawing (e.g. a moving seek wave);

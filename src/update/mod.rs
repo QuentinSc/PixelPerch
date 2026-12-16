@@ -27,7 +27,7 @@ pub const SPONSOR: &str = "https://github.com/sponsors/Rover1218";
 /// updates without GitHub.
 const FEED: &str = match option_env!("PIXELPERCH_FEED") {
     Some(f) => f,
-    None => "https://github.com/Rover1218/PixelPerch/releases/latest/download/",
+    None => "https://github.com/QuentinSc/PixelPerch/releases/latest/download/",
 };
 const SETUP: &str = "PixelPerch-Setup.exe";
 const EVERY: Duration = Duration::from_secs(10 * 60);

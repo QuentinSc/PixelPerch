@@ -30,6 +30,7 @@ mod taskbar;
 mod popups;
 mod presence;
 mod preview;
+mod pulse;
 mod render;
 mod screentime;
 mod search;

@@ -332,9 +332,15 @@ fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: Re
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>) {
+    draw_idle_with(p, area, theme, dot, countdown.map(|s| (s, theme.accent)));
+}
+
+fn draw_idle_with(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, status: Option<(String, crate::config::Rgba)>) {
     let time = clock::clock_text().0;
-    let soft_color = if countdown.is_some() { theme.accent } else { theme.subtext };
-    let day = countdown.unwrap_or_else(clock::day_text);
+    let (day, soft_color) = match status {
+        Some((s, c)) => (s, c),
+        None => (clock::day_text(), theme.subtext),
+    };
     let bold = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.text, ..TextStyle::default() };
     let soft = TextStyle { size: IDLE_TEXT, color: soft_color, ..TextStyle::default() };
     let mark = match &dot {
@@ -355,6 +361,65 @@ fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Op
     }
     if let Some(d) = dot {
         draw_indicator(p, &d, RectF { x: x + tw + gap + dw + 2.0, y: area.y, w: mark - 2.0, h: area.h }, 9.0, theme.accent);
+    }
+}
+
+fn draw_strip_pills(p: &mut Painter, area: RectF, theme: &crate::config::Theme, pills: &[crate::pulse::PulsePill], hide_clock: bool) {
+    let mut x = area.x + IDLE_PAD;
+    let mut avail_w = (area.w - 2.0 * IDLE_PAD).max(40.0);
+
+    if !hide_clock {
+        let time = clock::clock_text().0;
+        let bold = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.text, ..TextStyle::default() };
+        let tw = p.text_width(&time, &bold).ceil() + 2.0;
+        p.text(&time, RectF { x, y: area.y, w: tw, h: area.h }, &bold);
+        x += tw + IDLE_GAP;
+        avail_w = (avail_w - tw - IDLE_GAP).max(40.0);
+    }
+
+    let n = pills.len().min(8);
+    if n == 0 {
+        return;
+    }
+    let gap = 5.0;
+    let cell_w = ((avail_w - gap * (n.saturating_sub(1) as f32)) / n as f32).max(24.0);
+    let cell_h = (area.h - 6.0).max(18.0);
+    let cell_y = area.y + (area.h - cell_h) / 2.0;
+
+    for (i, pill) in pills.iter().take(n).enumerate() {
+        let cx = x + i as f32 * (cell_w + gap);
+        let box_r = RectF { x: cx, y: cell_y, w: cell_w, h: cell_h };
+        p.round_rect(box_r, 6.0, crate::config::Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
+
+        let custom_col = pill.color.as_deref().and_then(crate::pulse::parse_hex_color);
+        let accent_col = custom_col.unwrap_or_else(|| pill.level.bar_color());
+        let val_col = match pill.level {
+            crate::pulse::PulseLevel::Crit => crate::pulse::COLOR_CRIT,
+            crate::pulse::PulseLevel::Warn => crate::pulse::COLOR_WARN,
+            crate::pulse::PulseLevel::Ok => custom_col.unwrap_or(theme.text),
+        };
+
+        let pad_x = 4.0;
+        let inner_w = (cell_w - 2.0 * pad_x).max(10.0);
+        let text_h = if pill.percent.is_some() { cell_h - 6.0 } else { cell_h };
+        let val_st = TextStyle { size: 9.5, weight: 700, color: val_col, align: Align::Right, ..TextStyle::default() };
+        let lbl_st = TextStyle { size: 9.5, weight: 500, color: theme.subtext, ..TextStyle::default() };
+        let val_w = p.text_width(&pill.value, &val_st).ceil().min(inner_w * 0.62);
+        let lbl_w = (inner_w - val_w - 2.0).max(6.0);
+
+        p.text(&pill.label, RectF { x: cx + pad_x, y: cell_y, w: lbl_w, h: text_h }, &lbl_st);
+        p.text(&pill.value, RectF { x: cx + pad_x + inner_w - val_w, y: cell_y, w: val_w, h: text_h }, &val_st);
+
+        if let Some(pct) = pill.percent {
+            let bar_h = 3.0;
+            let bar_y = cell_y + cell_h - bar_h - 2.0;
+            let track = RectF { x: cx + pad_x, y: bar_y, w: inner_w, h: bar_h };
+            p.round_rect(track, bar_h / 2.0, crate::config::Rgba(theme.text.0, theme.text.1, theme.text.2, 0x26));
+            let frac = (pct / 100.0).clamp(0.0, 1.0);
+            if frac > 0.0 {
+                p.round_rect(RectF { x: cx + pad_x, y: bar_y, w: (inner_w * frac).max(bar_h), h: bar_h }, bar_h / 2.0, accent_col);
+            }
+        }
     }
 }
 
@@ -383,6 +448,7 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
         PanelId::Shelf => Box::new(crate::shelf::panel::ShelfPanel::new()),
         PanelId::ScreenTime => Box::new(crate::screentime::panel::TimePanel::new()),
         PanelId::Widgets => Box::new(crate::widgets::panel::WidgetsPanel::new()),
+        PanelId::Pulse => Box::new(crate::pulse::panel::PulsePanel::new()),
         PanelId::Wallpapers => Box::new(crate::wallpaper::panel::WallPanel::new()),
         PanelId::Search => Box::new(crate::search::panel::SearchPanel::new()),
         PanelId::Tools => Box::new(tools::panel::ToolsPanel::new()),
@@ -1025,8 +1091,13 @@ impl App {
                     }
                 }
                 SizeClass::Idle => {
-                    let dot = panels.iter().find_map(|p| p.strip_indicator());
-                    draw_idle(p, full, &theme, dot, panels.iter().find_map(|p| p.countdown()));
+                    if let Some((pills, hide_clock)) = panels.iter().find_map(|p| p.strip_pills()) {
+                        draw_strip_pills(p, full, &theme, &pills, hide_clock);
+                    } else {
+                        let dot = panels.iter().find_map(|p| p.strip_indicator());
+                        let status = panels.iter().find_map(|p| p.countdown()).map(|s| (s, theme.accent)).or_else(|| panels.iter().find_map(|p| p.strip_summary()));
+                        draw_idle_with(p, full, &theme, dot, status);
+                    }
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
@@ -1044,7 +1115,8 @@ impl App {
                             LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
                             LiveMiddle::Clock => {
                                 let dot = panels.iter().find_map(|p| p.strip_indicator());
-                                draw_idle(p, live_title_area(full), &theme, dot, panels.iter().find_map(|p| p.countdown()));
+                                let status = panels.iter().find_map(|p| p.countdown()).map(|s| (s, theme.accent)).or_else(|| panels.iter().find_map(|p| p.strip_summary()));
+                                draw_idle_with(p, live_title_area(full), &theme, dot, status);
                             }
                             LiveMiddle::Empty => {}
                         }
@@ -1492,7 +1564,10 @@ impl App {
             self.route_to_panels(&e);
         }
         match e {
-            AppEvent::ConfigChanged => self.reload_config(),
+            AppEvent::ConfigChanged => {
+                self.reload_config();
+                self.route_to_panels(&AppEvent::ConfigChanged);
+            }
             AppEvent::WorkArea => {
                 self.follow_work_area();
                 unsafe {

@@ -100,7 +100,14 @@ pub const SLIM_H_MAX: f32 = 12.0;
 pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
     match size {
         SizeClass::Slim => (cfg.slim_w, cfg.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX)),
-        SizeClass::Idle => ((IDLE_WIDTH + 2.0 * shoulder_dip(cfg, size)).min(cfg.collapsed_w), IDLE_HEIGHT.min(cfg.collapsed_h)),
+        SizeClass::Idle => {
+            let w = if cfg.collapsed_w > 200.0 {
+                cfg.collapsed_w.min(cfg.expanded_w.max(OPEN_WIDTH_MIN))
+            } else {
+                (IDLE_WIDTH + 2.0 * shoulder_dip(cfg, size)).min(cfg.collapsed_w)
+            };
+            (w, IDLE_HEIGHT.min(cfg.collapsed_h))
+        }
         SizeClass::Collapsed => (cfg.collapsed_w, cfg.collapsed_h),
         SizeClass::Music => ((cfg.collapsed_w + MUSIC_TITLE_W).min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), cfg.collapsed_h),
         SizeClass::Level | SizeClass::Popup => {
