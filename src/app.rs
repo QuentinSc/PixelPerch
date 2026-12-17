@@ -1113,12 +1113,15 @@ impl App {
                         }
                         match live_middle(size, clock_on) {
                             LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
-                            LiveMiddle::Clock => {
-                                let dot = panels.iter().find_map(|p| p.strip_indicator());
-                                let status = panels.iter().find_map(|p| p.countdown()).map(|s| (s, theme.accent)).or_else(|| panels.iter().find_map(|p| p.strip_summary()));
-                                draw_idle_with(p, live_title_area(full), &theme, dot, status);
+                            LiveMiddle::Clock | LiveMiddle::Empty => {
+                                if let Some((pills, hide_clock)) = panels.iter().find_map(|p| p.strip_pills()) {
+                                    draw_strip_pills(p, live_title_area(full), &theme, &pills, hide_clock);
+                                } else if live_middle(size, clock_on) == LiveMiddle::Clock {
+                                    let dot = panels.iter().find_map(|p| p.strip_indicator());
+                                    let status = panels.iter().find_map(|p| p.countdown()).map(|s| (s, theme.accent)).or_else(|| panels.iter().find_map(|p| p.strip_summary()));
+                                    draw_idle_with(p, live_title_area(full), &theme, dot, status);
+                                }
                             }
-                            LiveMiddle::Empty => {}
                         }
                     }
                 }

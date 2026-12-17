@@ -314,7 +314,7 @@ function Build-PulseReport {
     return @{
         status      = $worst
         summary     = (Get-Date -Format 'HH:mm:ss')
-        hide_clock  = $true
+        hide_clock  = $false
         strip_pills = $pills
         updated_at  = (Get-Date).ToString('o')
         sections    = @(
